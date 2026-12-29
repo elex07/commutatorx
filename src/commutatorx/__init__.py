@@ -5,7 +5,7 @@ from .core.commutator import commutes
 from .library.position import build_operators, x, hbar, m, psi
 from .explain.derivation import Derivation, explain_commutator
 
-__version__ = "0.0.1"
+__version__ = "0.0.2"
 
 __all__ = [
     "Operator", "commutes", "build_operators", "explain_commutator",

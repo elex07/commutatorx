@@ -3,15 +3,40 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 
 import sympy as sp
 
+from . import __version__
 from .explain.derivation import explain_commutator
-from .library.position import build_operators, x
+from .library.position import build_operators, hbar, m, x
+
+_ALLOWED = re.compile(r"^[A-Za-z0-9\s+\-*/^().,]+$")
 
 
-def main(argv=None) -> int:
+def parse_potential(text: str):
+    """Read a potential V(x) from text, with friendly errors.
+
+    Only letters, digits and ``+ - * / ^ ( ) . ,`` are accepted, and the result
+    may depend only on ``x`` (and ``m``, ``hbar``).
+    """
+    if not _ALLOWED.match(text):
+        raise ValueError(
+            "the potential may only use letters, digits and + - * / ^ ( ) . ,"
+        )
+    try:
+        V = sp.sympify(text, locals={"x": x, "m": m, "hbar": hbar})
+    except Exception as exc:  # SymPy raises several different error types
+        raise ValueError(f"could not read the potential {text!r}") from exc
+    extra = V.free_symbols - {x, m, hbar}
+    if extra:
+        names = ", ".join(sorted(str(s) for s in extra))
+        raise ValueError(f"the potential may only depend on x, not on: {names}")
+    return V
+
+
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="commutatorx",
         description="Compute a commutator [A, B] with a step-by-step derivation.",
@@ -20,13 +45,25 @@ def main(argv=None) -> int:
     parser.add_argument("B", nargs="?", help="second operator, e.g. p")
     parser.add_argument("--potential", default="x**2",
                         help="potential V(x) as an expression (default: x**2)")
+    parser.add_argument("--format", choices=["text", "latex"], default="text",
+                        help="output format (default: text)")
     parser.add_argument("--latex", action="store_true",
-                        help="print LaTeX instead of plain text")
+                        help="shortcut for --format latex")
     parser.add_argument("--list", action="store_true",
                         help="list available operators")
-    args = parser.parse_args(argv)
+    parser.add_argument("--version", action="version",
+                        version=f"commutatorx {__version__}")
+    return parser
 
-    V = sp.sympify(args.potential, locals={"x": x})
+
+def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
+
+    try:
+        V = parse_potential(args.potential)
+    except ValueError as exc:
+        print(f"commutatorx: error: {exc}", file=sys.stderr)
+        return 2
     ops = build_operators(V)
 
     if args.list or not (args.A and args.B):
@@ -40,7 +77,8 @@ def main(argv=None) -> int:
             return 2
 
     d = explain_commutator(ops[args.A], ops[args.B])
-    print(d.latex() if args.latex else d.text())
+    fmt = "latex" if args.latex else args.format
+    print(d.latex() if fmt == "latex" else d.text())
     return 0
 
 
