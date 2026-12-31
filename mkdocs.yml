@@ -1,0 +1,10 @@
+site_name: CommutatorX
+site_description: Symbolic quantum operator commutators with step-by-step derivations.
+repo_url: https://github.com/elex07/commutatorx
+theme:
+  name: material
+nav:
+  - Home: index.md
+  - Concepts: concepts.md
+  - Usage: usage.md
+  - Custom operators: custom-operators.md
